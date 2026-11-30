@@ -39,6 +39,40 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user, login_
 from flask_wtf.csrf import CSRFProtect
 
 
+# -- TPM Functions --
+
+def get_fernet_encryption_key():
+    """Unseals the master Fernet key from the TPM2.0 hardware"""
+    # Load key into volatile RAM on TPM
+    loadingFernet = subprocess.run(
+	["tpm2_load", "-C", "0x81010001", "-u", "Fernetkey.pub",
+	    "-r", "Fernetkey.priv", "-c", "Fernetkey.ctx"],
+	capture_output=True, text=True  # Load Fernet key priv/pub file into TPM
+)
+    # Check if the load command failed
+    if loadingFernet.returncode != 0:
+        print(f"[ERROR] Failed to load Fernet key: {loadingFernet.stderr}")
+        return None
+
+    # Unseal the key
+    Fernet_key = subprocess.run(
+	["tpm2_unseal", "-c", "Fernetkey.ctx"],  # Unseal Fernet key
+	capture_output=True, text=True
+)
+    # Verify success and extract the text
+    if Fernet_key.returncode == 0:
+        # Extract the string and strip hidden whitespace
+        fernet_key_string = Fernet_key.stdout.strip()
+        return fernet_key_string
+
+    print("[WARNING] BIOMETRIC_KEY not found in vault! Biometrics will not be encrypted.")
+    return None
+
+# Failsafe for not properly encrypting facial encodings since Fernet key not unsealed properly
+if not get_fernet_encryption_key():  # Check to ensure Fernet key loaded properly
+    print("[FATAL ERROR] TPM failed to unseal the Fernet key. Shutting down server to prevent vulnerabilities from being exploited.")
+    sys.exit(1)
+
 def get_flask_csrf_key():
     """Unseals the CSRF key from the TPM2.0 hardware"""
     # Load CSRF key into volatile RAM on TPM
@@ -162,6 +196,7 @@ app = Flask(__name__)
 # Assign SECRET_KEY to the unsealed key from the TPM
 app.config['SECRET_KEY'] = get_flask_csrf_key()
 
+# Failsafe for not properly securing session cookies since CSRF key not unsealed properly
 if not app.config["SECRET_KEY"]:  # Check to ensure CSRF key loaded properly
     print("[FATAL ERROR] TPM failed to unseal Flask CSRF key. Shutting down server to prevent vulnerabilities from being exploited.")
     sys.exit(1)
@@ -547,34 +582,6 @@ def is_running():
             return True
     except (OSError, ValueError, subprocess.CalledProcessError):
         return False
-
-
-def get_fernet_encryption_key():
-    """Unseals the master Fernet key from the TPM2.0 hardware"""
-    # Load key into volatile RAM on TPM
-    loadingFernet = subprocess.run(
-	["tpm2_load", "-C", "0x81010001", "-u", "Fernetkey.pub",
-	    "-r", "Fernetkey.priv", "-c", "Fernetkey.ctx"],
-	capture_output=True, text=True  # Load Fernet key priv/pub file into TPM
-)
-    # Check if the load command failed
-    if loadingFernet.returncode != 0:
-        print(f"[ERROR] Failed to load Fernet key: {loadingFernet.stderr}")
-        return None
-
-    # Unseal the key
-    Fernet_key = subprocess.run(
-	["tpm2_unseal", "-c", "Fernetkey.ctx"],  # Unseal Fernet key
-	capture_output=True, text=True
-)
-    # Verify success and extract the text
-    if Fernet_key.returncode == 0:
-        # Extract the string and strip hidden whitespace
-        fernet_key_string = Fernet_key.stdout.strip()
-        return fernet_key_string
-
-    print("[WARNING] BIOMETRIC_KEY not found in vault! Biometrics will not be encrypted.")
-    return None
 
 # --System Control Routes--
 
