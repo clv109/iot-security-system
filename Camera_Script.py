@@ -149,6 +149,10 @@ def get_fernet_encryption_key():
     print("[WARNING] BIOMETRIC_KEY not found in vault! Biometrics will not be encrypted.")
     return None
 
+#Failsafe to ensure that the system shuts down if we don't properly unseal the Fernet key
+if not get_fernet_encryption_key():  # Check to ensure Fernet key loaded properly
+    print("[FATAL ERROR] TPM failed to unseal the Fernet key. Shutting down server to prevent vulnerabilities from being exploited.")
+    sys.exit(1)
 
 # Load personal identifiers from TPM (we run it here as global variable to ensure it runs only once)
 Authorized_names_ram = extract_identifiers() or []
