@@ -618,7 +618,7 @@ def send_individual_anomaly_alert(image_frame, person_name, current_count, thres
     if person_name == "Unknown": # Console error to notify administrator
         print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
 	
-    log_event(f"BEHAVIORAL ANOMALY: {person_name} ({current_count} visits) exceeds daily limit of {threshold}", priority="ALERT")
+    log_event(f"BEHAVIORAL ANOMALY: ({current_count} visits) exceeds daily limit of {threshold}", priority="ALERT", raw_name = person_name)
     
     try:
         _, encoded = cv2.imencode(".jpg", image_frame)
@@ -682,7 +682,7 @@ def send_duration_anomaly_alert(image_frame, person_name, duration, threshold): 
     if person_name == "Unknown": # Console error to notify administrator
         print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
 	
-    log_event(f"DURATION ANOMALY: {person_name} ({duration:.1f}s) exceeded limit of {threshold}s", priority="ALERT")
+    log_event(f"DURATION ANOMALY: ({duration:.1f}s) exceeded limit of {threshold}s", priority="ALERT", raw_name = person_name)
     
     try:
         _, encoded = cv2.imencode(".jpg", image_frame)
