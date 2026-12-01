@@ -173,18 +173,46 @@ def notify_dashboard(message, priority='INFO'): # Communicate with dashboard
     except Exception as e:
         print(f"Dashboard notify failed: {e}")
 
-def log_event(message, priority='INFO'): # Live event log to be displayed on dashboard
+# Need to fix this to ensure that we don't save any identifiers to security_events.log
+def log_event(message, priority='INFO', raw_name=None): # Live event log to be displayed on dashboard
     timestamp = datetime.now().strftime("%H:%M:%S")
-    entry = f"[{timestamp}] {message}"
-    print(entry) 
+
+    # Condition for live event log where we can only save pseudonyms
+    dashboard_entry = message
+    if raw_name:
+        if is_anonymized_mode():
+            clean_name = raw_name.replace('_', ' ')
+            # Force pseudonymization sinc anonymized mode is on
+            display_name = Names_pseudonyms.get(raw_name) or Names_pseudonyms.get(clean_name, "Unknown")
+            # We still have our failsafe of saving "Unknown" label
+            if display_name == "Unknown":
+                print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
+        else: 
+            display_name = raw_name
+
+        dashboard_message = f"Detected: {display_name} [{message}]"
+
+    # Condition for security_events.log where we can only save pseudonyms
+    security_entry = message
+    if raw_name: 
+        clean_name = raw_name.replace('_', ' ')
+        # Force pseudonymization for storage in the filesystem
+        safe_name = Names_pseudonyms.get(raw_name) or Names_pseudonyms.get(clean_name, "Unknown")
+        security_entry = f"Detected: {safe_name} [{message}]"
+	
+    #entry = f"[{timestamp}] {message}"
+    #print(entry) 
     
     try:
-        with open(LOG_FILE, "a") as f:
-            f.write(entry + "\n")
+        with open(LOG_FILE, "a") as f: # LOG_FILE is security_events.log which is the history of the live event log
+			# It is saved to the SD card, so we have to guarantee it saves pseudonyms only
+            f.write(security_entry + "\n")
     except:
         pass
 
-    notify_dashboard(entry, priority)
+    # Send to live event log to be shown on the dashboard
+    dashboard_entry = f"[{timestamp}] {dashboard_message}"
+    notify_dashboard(dashboard_entry, priority)
 
 def refresh_config():
     try:
@@ -929,7 +957,7 @@ while True:
                 else: 
                     anonymous_name = clean_name # normal personal identifier for the live event log
                 
-                log_event(f"Detected: {anonymous_name} [{status.upper()}]") # Switch to clean_name to be logged since db_name is always pseudonyms, anonymized mode is a display setting
+                log_event(status.upper(), raw_name = clean_name) # Switch to clean_name to be logged since db_name is always pseudonyms, anonymized mode is a display setting
                 hourly_event_count += 1 
                 
                 if baselines_data and not anomaly_alert_sent_this_hour: # Anomaly checks
