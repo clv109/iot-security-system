@@ -172,7 +172,7 @@ def establish_pseudonyms(name_list):
 			# Add to dictionary with clean name to simplify later functions during
 			# baseline calculations
 		else:
-			print(f"[ERROR] Pseudonym generation failed for {name}: {pseudonym.stderr}")
+			print(f"[ERROR] Pseudonym generation failed for an authorized user: {pseudonym.stderr}")
 
 	return mappings
 
