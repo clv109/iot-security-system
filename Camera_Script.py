@@ -956,7 +956,8 @@ while True:
                     anonymous_name = db_name #pseudonymized for the live event log
                 else: 
                     anonymous_name = clean_name # normal personal identifier for the live event log
-                
+                    
+                # Note that status is just AUTHORIZED or UNAUTHORIZED which is fed as the argument into the log_event function, later add more information when logging messages
                 log_event(status.upper(), raw_name = clean_name) # Switch to clean_name to be logged since db_name is always pseudonyms, anonymized mode is a display setting
                 hourly_event_count += 1 
                 
