@@ -178,7 +178,7 @@ def log_event(message, priority='INFO', raw_name=None): # Live event log to be d
     timestamp = datetime.now().strftime("%H:%M:%S")
 
     # Condition for live event log where we can only save pseudonyms
-    dashboard_entry = message
+    dashboard_message = message
     if raw_name:
         if is_anonymized_mode():
             clean_name = raw_name.replace('_', ' ')
