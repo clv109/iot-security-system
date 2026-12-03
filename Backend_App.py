@@ -875,10 +875,9 @@ def update_statistical_baselines():
                 if personal_name != "Unknown":
                     clean_name = personal_name.replace("_", " ")
 				# If it's a plaintext name, this grabs the pseudonym string
-				# If the name is already a pseudonym (i.e. anonymized mode was on) then
-				# .get() fails and it defaults to the personal_name that was already the
-				# pseudonym; this is the condition that always occurs now since the SQLite database only contains pseudonyms
-                    pseudonymized_name = Names_pseudonyms.get(personal_name) or Names_pseudonyms.get(clean_name, personal_name)
+				# If the name is already a pseudonym (i.e. anonymized mode was on) then.get() fails and it defaults to the personal_name that was already the pseudonym; this is the condition that always occurs now since the SQLite database only contains pseudonyms
+                    # pseudonymized_name = Names_pseudonyms.get(personal_name) or Names_pseudonyms.get(clean_name, personal_name)
+                    pseudonymized_name = personal_name # database already contains all pseudonyms so no need for this lookup anymore
                 else:
                     pseudonymized_name = "Unknown"
 
@@ -933,8 +932,8 @@ def update_statistical_baselines():
                         clean_name = personal_name.replace("_", " ")
 			# Similar pipeline to the daily frequency, we use .get() method to check
 			# personal_name and clean_name for its matching pseudonym
-                        pseudonymized_name = Names_pseudonyms.get(
-                            personal_name) or Names_pseudonyms.get(clean_name, personal_name)
+                        # pseudonymized_name = Names_pseudonyms.get(personal_name) or Names_pseudonyms.get(clean_name, personal_name)
+                        pseudonymized_name = personal_name
                     else:
                         pseudonymized_name = "Unknown"
 
@@ -1489,7 +1488,8 @@ def generate_daily_report(target_date=None):
                 if event.person_name and event.person_name != "Unknown":
                     # Avoid counting the same person multiple times
                     clean_name = event.person_name.replace('_', ' ')
-                    pseudonymized_name = Names_pseudonyms.get(event.person_name) or Names_pseudonyms.get(clean_name, clean_name)
+                    # pseudonymized_name = Names_pseudonyms.get(event.person_name) or Names_pseudonyms.get(clean_name, clean_name)
+                    pseudonymized_name = event.person_name
                     auth_names.add(pseudonymized_name)
             elif "Unauthorized" in event.status:
                 unauth_events_count += 1
@@ -1672,7 +1672,8 @@ def generate_weekly_report(target_date=None):
         for e in curr_events:
             if "Authorized" in e.status and e.person_name and e.person_name != "Unknown":
                 clean_name = e.person_name.replace('_', ' ')
-                pseudonymized_name = Names_pseudonyms.get(e.person_name) or Names_pseudonyms.get(clean_name, clean_name)
+                # pseudonymized_name = Names_pseudonyms.get(e.person_name) or Names_pseudonyms.get(clean_name, clean_name)
+                pseudonymized_name = e.person_name
                 name_counts[pseudonymized_name] = name_counts.get(pseudonymized_name, 0) + 1
 
         # Most commonly viewed calculations
@@ -1965,7 +1966,8 @@ def generate_monthly_report(target_date=None):
         for e in month_events:
             if "Authorized" in e.status and e.person_name and e.person_name != "Unknown":
                 clean_name = e.person_name.replace("_", " ")
-                pseudonym_name = Names_pseudonyms.get(e.person_name) or Names_pseudonyms.get(clean_name, e.person_name)
+                #pseudonym_name = Names_pseudonyms.get(e.person_name) or Names_pseudonyms.get(clean_name, e.person_name)
+                pseudonym_name = e.person_name
                 seen_names.add(pseudonym_name)
 
         # Find anyone in the config file who wasn't seen a single time
