@@ -119,7 +119,7 @@ def establish_pseudonyms(name_list): # Parameter: identity_list, list containing
                         mappings[name.replace("_", " ")] = pseudonym_name
 			# Add to dictionary with clean name with the underscore removed to simplify later functions during baseline calculations
             else:
-                    print(f"[ERROR] Pseudonym generation failed for {name}: {pseudonym.stderr}")
+                    print(f"[ERROR] Pseudonym generation failed for an authorized user: {pseudonym.stderr}")
 
     return mappings
 
@@ -182,7 +182,7 @@ def log_event(message, priority='INFO', raw_name=None): # Live event log to be d
     if raw_name:
         if is_anonymized_mode():
             clean_name = raw_name.replace('_', ' ')
-            # Force pseudonymization sinc anonymized mode is on
+            # Force pseudonymization since anonymized mode is on
             display_name = Names_pseudonyms.get(raw_name) or Names_pseudonyms.get(clean_name, "Unknown")
             # We still have our failsafe of saving "Unknown" label
             if display_name == "Unknown":
