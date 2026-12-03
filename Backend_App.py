@@ -641,17 +641,9 @@ def start_system():
     "Startup",
     "Camera process started manually",
      f"PID: {proc.pid}")
-        log_user_action(
-    "Armed System",
-     "Manually started the camera feed via dashboard.")
-
-        socketio.emit(
-    'security_event', {
-        'message': log_msg, 'priority': 'INFO'})
-
-        return jsonify(
-    status="success",
-     message=f"Security System Started at {now}")
+        log_user_action("Armed System", "Manually started the camera feed via dashboard.")
+        socketio.emit( 'security_event', {'message': log_msg, 'priority': 'INFO'})
+        return jsonify(status="success", message=f"Security System Started at {now}")
     except Exception as e:
         log_system_event("ERROR", "Startup Failed", str(e))
         return jsonify(status="error", message=str(e))
