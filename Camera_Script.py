@@ -188,7 +188,7 @@ def log_event(message, priority='INFO', raw_name=None): # Live event log to be d
             # We still have our failsafe of saving "Unknown" label
             if display_name == "Unknown":
                 print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
-				log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline")
+                log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline")
         else: 
             display_name = raw_name
 
@@ -619,7 +619,7 @@ def send_individual_anomaly_alert(image_frame, person_name, current_count, thres
 
     if person_name == "Unknown": # Console error to notify administrator
         print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
-		log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline") # Log this error to system report table on SQLite database
+        log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline") # Log this error to system report table on SQLite database
 	
     log_event(f"BEHAVIORAL ANOMALY: ({current_count} visits) exceeds daily limit of {threshold}", priority="ALERT", raw_name = person_name)
     
@@ -684,7 +684,7 @@ def send_duration_anomaly_alert(image_frame, person_name, duration, threshold): 
     
     if person_name == "Unknown": # Console error to notify administrator
         print("[ERROR] Failure of pseudonym mapping lookup, default to Unknown label")
-		log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline")
+        log_system_event_to_db("ERROR", "Pseudonym Mapping Failure", "Defaulted identifier to generic Unknown label due to failure of pseudonymization pipeline")
 	
     log_event(f"DURATION ANOMALY: ({duration:.1f}s) exceeded limit of {threshold}s", priority="ALERT", raw_name = person_name)
     
