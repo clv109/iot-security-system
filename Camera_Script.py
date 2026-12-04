@@ -22,6 +22,7 @@ import sqlite3
 import requests 
 import importlib 
 import urllib3
+import shutil
 import socketserver 
 import subprocess #subprocess imported to run commands on Raspberry Pi terminal via this python file
 
@@ -813,6 +814,8 @@ try:
     known_encodings = data["encodings"]
     known_names = data["names"]
     log_event(f"Loaded {len(known_names)} face encodings.")
+
+    shutil.rmtree(dataset) # Delete dataset folder since it contains identifying information after encodings.pickle is created since that is all we need
 
 except Exception as e:
     msg = f"CRITICAL ERROR: Could not load encodings: {e}"
