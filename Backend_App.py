@@ -1962,14 +1962,14 @@ def generate_monthly_report(target_date=None):
                 pseudonym_name = e.person_name
                 seen_names.add(pseudonym_name) # This contains names that are found in the month's SQLite database queries
 
-        # Find anyone in the config file who wasn't seen a single time
-        #dormant_users = [name for name in all_auth_names if name not in seen_names]
-        # revocation_str = ", ".join(dormant_users) if dormant_users else "None. All users active."
+        # Find anyone in the authorized names list who wasn't seen a single time in the past month
+        dormant_users = [name for name in all_auth_names if name not in seen_names]
+        revocation_str = ", ".join(dormant_users) if dormant_users else "None. All users active."
 
         # QUICK TEST: DELETE/COMMENT OUT AFTER COMPLETE
         # Test the revocation list but the opposite method: users who DID appear during the month (more like an active list)
-        active_users = [name for name in all_auth_names if name in seen_names]
-        revocation_str = ", ".join(active_users) if active_users else "None. All users active."
+        # active_users = [name for name in all_auth_names if name in seen_names]
+        # revocation_str = ", ".join(active_users) if active_users else "None. All users active."
 
         # Infrastructure and uptime math
         catch_ups = sum(1 for r in month_reports if r.timestamp.date() > r.coverage_date)
