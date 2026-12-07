@@ -1969,7 +1969,7 @@ def generate_monthly_report(target_date=None):
         # QUICK TEST: DELETE/COMMENT OUT AFTER COMPLETE
         # Test the revocation list but the opposite method: users who DID appear during the month (more like an active list)
         active_users = [name for name in all_auth_names if name in seen_names]
-        revocation_str ",".join(active_users) if active_users else "None. All users active."
+        revocation_str = ", ".join(active_users) if active_users else "None. All users active."
 
         # Infrastructure and uptime math
         catch_ups = sum(1 for r in month_reports if r.timestamp.date() > r.coverage_date)
@@ -2208,7 +2208,7 @@ if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true": # Prevents Fl
     scheduler.add_job(func=generate_weekly_report, trigger="cron", day_of_week='sat', hour=19, minute=37)
 
     # Schedule MONTHLY Report for the 31st of every month at 10:51 PM
-    scheduler.add_job(func=generate_monthly_report, trigger="cron", day='7', hour=16, minute=28)
+    scheduler.add_job(func=generate_monthly_report, trigger="cron", day='6', hour=16, minute=51)
 
     # Machine learning and calculations each day
     # Runs every single night at 11:22 PM to learn from the previous day's traffic
