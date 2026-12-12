@@ -1,27 +1,78 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 import sqlite3
+from datetime import datetime, timedelta
+import random
 
 db_path = os.path.join(basedir, 'surveillance.db')
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + db_path
 
+
 # Initialize Database & SocketIO
 db = SQLAlchemy(app)
 
 
+# Regime 1: Revealed Injections 
+def generate_injections(seed = 1):  #seed to ensure that randomness is repeatable over tests
+    ranges = random.Random(seed)
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 
+    all_dates = []
+    
+    for d in range(49, 0, -1): # Cycle through 49 full past days
+        all_dates.append(today - timedelta(days=d))
+        
+    events = []
+
+    # ---- Person A: visits twice on most days for two to four minutes ----
+    a_days = sorted(ranges.sample(all_dates, 45)) # pick 45 days which is most of 49
+
+    for day in a_days:
+        for base_time in (8,17): # Morning to evening hours, runs twice since it's a tuple
+            ts = day.replace(hour=base_time, minute=ranges.randint(0,59), second=ranges.randint(0,59))
+            dur = rounded(ranges.uniform(120.0, 240.0), 2) # gives float that is rounded to 2 digits in seconds
+            events.append((ts, "Person A", dur))
+
+
+    # ---- Person B: visits each Monday for 45 to 60 minutes ----
+    b_days = []
+    for d in all_dates: 
+        if d.weekday() == 0:
+            b_days.append(d) # This makes sure all days in b_days are on Monday
+
+    for day in b_days: # Give Person B a reasonable daytime visit
+        ts = day.replace(hour=10, minute=ranges.randint(0,59), second=ranges.randint(0,59))
+        dur = round(ranges.uniform(2700.0, 3600.0))
+        events.append((ts, "Person B", dur))
+
+    # ---- Person C: visits for one to two minutes on 15 irregularly spaced dates
+    c_days = sorted(ranges.sample(all_dates, 15)) # Pick 15 random dates
+
+    for day in c_days: # Person C has a random hour of day visit
+        ts = day.replace(hour=ranges.randint(0,23), minute=ranges.randint(0,59), second=ranges.randint(0,59))
+        dur = round(ranges.uniform(60.0, 120.0))
+        events.append((ts, "Person C", dur))
+
+    events.sort(key=lambda item: item[0]) # Sort by item (first one in each element which is the timestamp to get chronological order)
+    # events is now a long list of (timestamp, person, duration) that is sorted by timestamp, ready for injection into database
+    return events
 
 
 # Establish synthetic_injections table
 class Synthetic_Injections(db.Model):
+    __tablename__ = 'synthetic_injections'
+    
     id = db.Column(db.Integer, primary_key=True)
+    regime = db.Column(db.String(200)) # tells us revealed, anonymized, or tapb
     timestamp = db.Column(db.DateTime, default=datetime.now)
     status = db.Column(db.String(50), nullable=False)
     image_path = db.Column(db.String(200))
     # Tracks excatly who was seen
     person_name = db.Column(db.String(100), default="Unknown")
     duration_seconds = db.Column(db.Float, default=0.0)
+
+  
 
     def to_dict(self):
         return {
@@ -35,44 +86,18 @@ class Synthetic_Injections(db.Model):
 
 
 
-# Logging entries to synthetic_injections table
-def log_event_to_db(status, image_path=None, person_name="Unknown"):
-    row_id = None
-    try:
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        db_path = os.path.join(base_dir, "surveillance.db")
-        conn = sqlite3.connect(db_path)
-        cursor = conn.cursor()
-        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        
-        try:
-            cursor.execute(
-                "INSERT INTO synthetic_injections (timestamp, status, image_path, person_name, duration_seconds) VALUES (?, ?, ?, ?, ?)",
-                (now, status, image_path, person_name, 0.0)
-            )
-            row_id = cursor.lastrowid
-        except sqlite3.OperationalError:
-            try:
-                cursor.execute(
-                    "INSERT INTO synthetic_injections (timestamp, status, image_path, person_name) VALUES (?, ?, ?, ?)",
-                    (now, status, image_path, person_name)
-                )
-                row_id = cursor.lastrowid
-            except sqlite3.OperationalError:
-                cursor.execute(
-                    "INSERT INTO synthetic_injections (timestamp, status, image_path) VALUES (?, ?, ?)",
-                    (now, status, image_path)
-                )
-                row_id = cursor.lastrowid
-            
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        print(f"[ERROR] Database write failed: {e}")
+
+
+
     
-    return row_id
+        
 
-
+    
+            
+            
+    
+    
+    
 
 
 
