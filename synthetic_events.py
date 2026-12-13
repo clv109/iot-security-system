@@ -1,9 +1,12 @@
 from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
-import sqlite3
 from datetime import datetime, timedelta
 import random
+import os 
 
+app = Flask(__name__)
+
+basedir = os.path.abspath(os.path.dirname(__file__))
 db_path = os.path.join(basedir, 'surveillance.db')
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + db_path
@@ -11,6 +14,30 @@ app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + db_path
 
 # Initialize Database & SocketIO
 db = SQLAlchemy(app)
+
+
+# Establish synthetic_injections table
+class Synthetic_Injections(db.Model):
+    __tablename__ = 'synthetic_injections'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    regime = db.Column(db.String(200)) # tells us revealed, anonymized, or tapb
+    timestamp = db.Column(db.DateTime, default=datetime.now)
+    status = db.Column(db.String(50), nullable=False)
+    image_path = db.Column(db.String(200))
+    # Tracks exactly who was seen
+    person_name = db.Column(db.String(100), default="Unknown")
+    duration_seconds = db.Column(db.Float, default=0.0)
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'timestamp': self.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
+            'status': self.status,
+            'image_path': self.image_path,
+            'person_name': self.person_name,
+            'duration_seconds': self.duration_seconds
+        }
 
 
 # Regime 1: Revealed Injections 
@@ -31,7 +58,7 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
     for day in a_days:
         for base_time in (8,17): # Morning to evening hours, runs twice since it's a tuple
             ts = day.replace(hour=base_time, minute=ranges.randint(0,59), second=ranges.randint(0,59))
-            dur = rounded(ranges.uniform(120.0, 240.0), 2) # gives float that is rounded to 2 digits in seconds
+            dur = round(ranges.uniform(120.0, 240.0), 2) # gives float that is rounded to 2 digits in seconds
             events.append((ts, "Person A", dur))
 
 
@@ -43,7 +70,7 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
 
     for day in b_days: # Give Person B a reasonable daytime visit
         ts = day.replace(hour=10, minute=ranges.randint(0,59), second=ranges.randint(0,59))
-        dur = round(ranges.uniform(2700.0, 3600.0))
+        dur = round(ranges.uniform(2700.0, 3600.0), 2)
         events.append((ts, "Person B", dur))
 
     # ---- Person C: visits for one to two minutes on 15 irregularly spaced dates
@@ -51,62 +78,47 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
 
     for day in c_days: # Person C has a random hour of day visit
         ts = day.replace(hour=ranges.randint(0,23), minute=ranges.randint(0,59), second=ranges.randint(0,59))
-        dur = round(ranges.uniform(60.0, 120.0))
+        dur = round(ranges.uniform(60.0, 120.0), 2)
         events.append((ts, "Person C", dur))
 
     events.sort(key=lambda item: item[0]) # Sort by item (first one in each element which is the timestamp to get chronological order)
     # events is now a long list of (timestamp, person, duration) that is sorted by timestamp, ready for injection into database
     return events
 
+def seed_to_db(events, regime="revealed"):
+    with app.app_context():
+        # Create synthetic_injections table
+        db.create_all()
 
-# Establish synthetic_injections table
-class Synthetic_Injections(db.Model):
-    __tablename__ = 'synthetic_injections'
-    
-    id = db.Column(db.Integer, primary_key=True)
-    regime = db.Column(db.String(200)) # tells us revealed, anonymized, or tapb
-    timestamp = db.Column(db.DateTime, default=datetime.now)
-    status = db.Column(db.String(50), nullable=False)
-    image_path = db.Column(db.String(200))
-    # Tracks excatly who was seen
-    person_name = db.Column(db.String(100), default="Unknown")
-    duration_seconds = db.Column(db.Float, default=0.0)
+        # Delete all previous entries in Regime column (prevent data duplication)
+        db.session.query(Synthetic_Injections).filter_by(regime=regime).delete()
 
-  
+        rows = []   
+        for ts, person_name, dur in events: 
+            row = Synthetic_Injections(
+                regime=regime,
+                timestamp=ts, 
+                status="Authorized",
+                image_path=None,
+                person_name=person_name,
+                duration_seconds=dur,
+            ) 
+            rows.append(row)
 
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'timestamp': self.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
-            'status': self.status,
-            'image_path': self.image_path,
-            'person_name': self.person_name,
-            'duration_seconds': self.duration_seconds
-        }
-
+        # Stage all the rows and add them to the SQLite database
+        db.session.add_all(rows)
+        db.session.commit()
+        print(f"[SUCCESS] Added {len(rows)} rows for regime='{regime}' into synthetic_injections table.")
 
 
+if __name__ == "__main__":
+    canonical_events = generate_injections(seed = 1)
+    seed_to_db(canonical_events, regime="revealed")
 
-
-
-    
-        
-
-    
-            
-            
-    
-    
-    
-
-
-
-
-
-
-
-
-with app.app_context():
-    db.create_all()
+    # Quick verification
+    with app.app_context():
+        sample = Synthetic_Injections.query.filter_by(regime="revealed").limit(5).all()
+        for row in sample:
+            print(row.to_dict())
 
 
