@@ -85,7 +85,7 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
     # events is now a long list of (timestamp, person, duration) that is sorted by timestamp, ready for injection into database
     return events
 
-def seed_to_db(events, regime="revealed"):
+def seed_to_db(events, regime="revealed"): #Default for regime parameter
     with app.app_context():
         # Create synthetic_injections table
         db.create_all()
@@ -93,14 +93,24 @@ def seed_to_db(events, regime="revealed"):
         # Delete all previous entries in Regime column (prevent data duplication)
         db.session.query(Synthetic_Injections).filter_by(regime=regime).delete()
 
-        rows = []   
-        for ts, person_name, dur in events: 
+
+        rows = []
+        
+        for ts, person_name, dur in events:
+            # Same events, different person_name based on the regime
+            if regime == "revealed": 
+                stored_name = person_name
+            elif regime == "anonymized":
+                stored_name = "Authorized_User"
+            else: 
+                raise ValueError(f"Unsupported regime type: {regime}")
+            
             row = Synthetic_Injections(
                 regime=regime,
                 timestamp=ts, 
                 status="Authorized",
                 image_path=None,
-                person_name=person_name,
+                person_name=stored_name,
                 duration_seconds=dur,
             ) 
             rows.append(row)
@@ -113,12 +123,20 @@ def seed_to_db(events, regime="revealed"):
 
 if __name__ == "__main__":
     canonical_events = generate_injections(seed = 1)
+
     seed_to_db(canonical_events, regime="revealed")
+    seed_to_db(canonical_events, regime="anonymized")
 
     # Quick verification
     with app.app_context():
-        sample = Synthetic_Injections.query.filter_by(regime="revealed").limit(5).all()
-        for row in sample:
+        print("\n ---Sample rows for Regime 1 (revealed)---")
+        sample_revealed = Synthetic_Injections.query.filter_by(regime="revealed").limit(5).all()
+        for row in sample_revealed:
+            print(row.to_dict())
+
+        print("\n ---Sample rows for Regime 2 (anonymized)---")
+        sample_anonymized = Synthetic_Injections.query.filter_by(regime="anonymized").limit(5).all()
+        for row in sample_anonymized:
             print(row.to_dict())
 
 
