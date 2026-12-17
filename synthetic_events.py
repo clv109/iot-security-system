@@ -2,6 +2,8 @@ from flask import Flask
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime, timedelta
 import random
+import sys 
+import subprocess
 import os 
 
 app = Flask(__name__)
@@ -39,8 +41,46 @@ class Synthetic_Injections(db.Model):
             'duration_seconds': self.duration_seconds
         }
 
+# Pseudonymization of events for Regime 3
+identity_list = ["Person A", "Person B", "Person C"]
 
-# Regime 1: Revealed Injections 
+def establish_pseudonyms(name_list):
+	mappings = {}  # establish dictionary for simple key:value pair to relate pseudoynms to personal identifiers
+
+	# Load the TPM's HMAC key into the TPM 2.0 hardware
+	load_hmac = subprocess.run(
+        ["tpm2_load", "-C", "0x81010001", "-u", "TPMhmac.pub",
+            "-r", "TPMhmac.priv", "-c", "TPMhmac.ctx"],
+        capture_output=True, text=True
+    )
+
+	# Ensure loading has occurred without issue
+	if load_hmac.returncode != 0:
+        print(f"[ERROR] Failed to load TPM HMAC key: {load_hmac.stderr}")
+        return None
+
+	for name in name_list:  # Loop through all of the identifiers
+		pseudonym = subprocess.run(
+        ["tpm2_hmac", "-c", "TPMhmac.ctx", "--hex"],
+        # No need to echo, use input=name instead. Performs the same action as
+        # echo by piping elements of names into tpm2_hmac to be pseudonymized
+        input=name, capture_output=True, text=True
+		)
+		if pseudonym.returncode == 0:  # Ensure pseudonyms created without issue
+            pseudonym_string = pseudonym.stdout.strip()
+            # Create dictionary map with person's name as key, then name's pseudonym as value
+            mappings[name] = pseudonym_string
+
+            # Add to dictionary with the clean name as a personal identifier as well
+            mappings[name.replace("_", " ")] = pseudonym_string
+			
+		else:
+			print(f"[ERROR] Pseudonym generation failed for an authorized user: {pseudonym.stderr}")
+
+	return mappings
+
+
+# Establishing the person events (same across all 3 regimes)
 def generate_injections(seed = 1):  #seed to ensure that randomness is repeatable over tests
     ranges = random.Random(seed)
     today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -52,7 +92,7 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
         
     events = []
 
-    # ---- Person A: visits twice on most days for two to four minutes ----
+    # ---- Person A: visits twice on most days for two to four minutes ---
     a_days = sorted(ranges.sample(all_dates, 45)) # pick 45 days which is most of 49
 
     for day in a_days:
@@ -85,7 +125,7 @@ def generate_injections(seed = 1):  #seed to ensure that randomness is repeatabl
     # events is now a long list of (timestamp, person, duration) that is sorted by timestamp, ready for injection into database
     return events
 
-def seed_to_db(events, regime="revealed"): #Default for regime parameter
+def seed_to_db(events, regime="revealed", pseudonym_map=None): #Default for regime parameter
     with app.app_context():
         # Create synthetic_injections table
         db.create_all()
@@ -98,10 +138,16 @@ def seed_to_db(events, regime="revealed"): #Default for regime parameter
         
         for ts, person_name, dur in events:
             # Same events, different person_name based on the regime
-            if regime == "revealed": 
+            if regime == "revealed": # Regime 1 
                 stored_name = person_name
-            elif regime == "anonymized":
+            elif regime == "anonymized": # Regime 2 
                 stored_name = "Authorized_User"
+            elif regime == "pseudonymized": # Regime 3
+                # fail closed, must check that pseudonyms were properly mapped 
+                if not pseudonym_map or person_name not in pseudonym_map:
+                    raise RuntimeError(f"TPM pseudonym missing for {person_name}. Regime 3 is aborted")
+                # .get() method to find value pair of person_name from pseudonymized_identifiers mapping dictionary
+                stored_name = pseudonym_map.get(person_name)
             else: 
                 raise ValueError(f"Unsupported regime type: {regime}")
             
@@ -124,8 +170,15 @@ def seed_to_db(events, regime="revealed"): #Default for regime parameter
 if __name__ == "__main__":
     canonical_events = generate_injections(seed = 1)
 
+    # Returns dictionary mapping of identifiers with their specific pseudonym
+    pseudonymized_identifiers = establish_pseudonyms(identity_list)
+    if not pseudonymized_identifiers: 
+        print("[ERROR] Could not generate TPM pseudonyms for Regime 3.")
+        sys.exit(1)
+
     seed_to_db(canonical_events, regime="revealed")
     seed_to_db(canonical_events, regime="anonymized")
+    seed_to_db(canonical_events, regime="pseudonymized", pseudonym_map=pseudonymized_identifiers)
 
     # Quick verification
     with app.app_context():
@@ -137,6 +190,11 @@ if __name__ == "__main__":
         print("\n ---Sample rows for Regime 2 (anonymized)---")
         sample_anonymized = Synthetic_Injections.query.filter_by(regime="anonymized").limit(5).all()
         for row in sample_anonymized:
+            print(row.to_dict())
+
+        print("\n ---Sample rows for Regime 3 (pseudonymized)---")
+        sample_pseudonymized = Synthetic_Injections.query.filter_by(regime="pseudonymized").limit(5).all()
+        for row in sample_pseudonymized:
             print(row.to_dict())
 
 
