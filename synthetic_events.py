@@ -49,33 +49,33 @@ def establish_pseudonyms(name_list):
 
 	# Load the TPM's HMAC key into the TPM 2.0 hardware
 	load_hmac = subprocess.run(
-        ["tpm2_load", "-C", "0x81010001", "-u", "TPMhmac.pub",
-            "-r", "TPMhmac.priv", "-c", "TPMhmac.ctx"],
-        capture_output=True, text=True
-    )
+            ["tpm2_load", "-C", "0x81010001", "-u", "TPMhmac.pub",
+                "-r", "TPMhmac.priv", "-c", "TPMhmac.ctx"],
+            capture_output=True, text=True
+        )
 
 	# Ensure loading has occurred without issue
 	if load_hmac.returncode != 0:
-        print(f"[ERROR] Failed to load TPM HMAC key: {load_hmac.stderr}")
-        return None
+            print(f"[ERROR] Failed to load TPM HMAC key: {load_hmac.stderr}")
+            return None
 
 	for name in name_list:  # Loop through all of the identifiers
-		pseudonym = subprocess.run(
-        ["tpm2_hmac", "-c", "TPMhmac.ctx", "--hex"],
+	    pseudonym = subprocess.run(
+            ["tpm2_hmac", "-c", "TPMhmac.ctx", "--hex"],
         # No need to echo, use input=name instead. Performs the same action as
         # echo by piping elements of names into tpm2_hmac to be pseudonymized
-        input=name, capture_output=True, text=True
+            input=name, capture_output=True, text=True
 		)
-		if pseudonym.returncode == 0:  # Ensure pseudonyms created without issue
-            pseudonym_string = pseudonym.stdout.strip()
+	    if pseudonym.returncode == 0:  # Ensure pseudonyms created without issue
+                pseudonym_string = pseudonym.stdout.strip()
             # Create dictionary map with person's name as key, then name's pseudonym as value
-            mappings[name] = pseudonym_string
+                mappings[name] = pseudonym_string
 
             # Add to dictionary with the clean name as a personal identifier as well
-            mappings[name.replace("_", " ")] = pseudonym_string
+                mappings[name.replace("_", " ")] = pseudonym_string
 			
-		else:
-			print(f"[ERROR] Pseudonym generation failed for an authorized user: {pseudonym.stderr}")
+	    else:
+                print(f"[ERROR] Pseudonym generation failed for an authorized user: {pseudonym.stderr}")
 
 	return mappings
 
