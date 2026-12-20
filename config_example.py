@@ -4,7 +4,7 @@ AUTHORIZED_NAMES = [
 ]
 # These currently are placeholder names, replace them with the real personal identifiers intended to be used
 
-DEFAULT_MAX_DURATION = 5
+DEFAULT_MAX_DURATION = 300
 #default duration value (5 seconds) of time users are allowed to stay due to lack of data and newly implemented column on SQLite database
 
 
