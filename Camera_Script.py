@@ -1020,7 +1020,7 @@ while True:
                 elif clean_name in dur_stats:
                     threshold = dur_stats[clean_name].get("anomaly_max_duration", 9999)
                 else:
-                    threshold = getattr(config, 'DEFAULT_MAX_DURATION', 300) 
+                    threshold = getattr(config, 'DEFAULT_MAX_DURATION', 300) # If problem extracting from config, default to 300 seconds
                     
                 if current_duration > threshold:
                     send_duration_anomaly_alert(frame, clean_name, current_duration, threshold)
