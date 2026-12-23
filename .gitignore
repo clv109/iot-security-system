@@ -54,6 +54,7 @@ secret.key
 # Local Settings & Baselines (Ignore for good practice)
 settings.json
 baselines.json 
+*.json
 
 # Old Backup folders
 Old_App.py_Files/

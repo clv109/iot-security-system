@@ -376,16 +376,16 @@ if __name__ == "__main__":
     seed_to_db(canonical_events, regime="pseudonymized", pseudonym_map=pseudonymized_identifiers)
 
 	# Create the JSON files with all of the baselines/anomalies for each regime 
-	results = {}
-	for regime in ("revealed", "anonymized", "pseudonymized"):
-		out_path = f"baselines_{regime}.json"
+    results = {}
+    for regime in ("revealed", "anonymized", "pseudonymized"):
+        out_path = f"baselines_{regime}.json"
 		# results dictionary that is indexed by regime 
-		results[regime] = calculate_synthetic_baselines(regime, out_path)
+        results[regime] = calculate_synthetic_baselines(regime, out_path)
 
 	# Separate dictionaries for each regime
-	rev = results["revealed"]
-	anon = results["anonymized"]
-	tapb = results["pseudonymized"]
+    rev = results["revealed"]
+    anon = results["anonymized"]
+    tapb = results["pseudonymized"]
 		
 
     # Quick verification of properly logged regimes onto the SQLite database
@@ -406,15 +406,15 @@ if __name__ == "__main__":
             print(row.to_dict())
 
 	# Ideally, regimes 1 and 3 should have matching statistics 
-	assert rev["statistical_baselines"] == tapb["statistical_baselines"], "Hourly mismatch between regimes 1 and 3"
-	for raw_name in identity_list: # note that identity_list contains Person A, Person B, Person C
-		pseudo = pseudonymized_identifiers[raw_name] # pseudonym mapping to match raw name with its correct pseudonym
-		assert rev["individual_daily_frequency"][raw_name] == tapb["individual_daily_frequency"][pseudo], f"Frequency mismatch for {raw_name}"
-		assert rev["typical_visit_durations"][raw_name] == tapb["typical_visit_durations"][pseudo], f"User visit duration mismatch for {raw_name}"
-		
-	print("\n [VERIFIED] Regime 1 (revealed) and Regime 3 (pseudonymized) baselines match identically.")
-	print("Regime 2 (anonymzied) collapsed into one bucket:")
-	print("    Frequency:", anon["individual_daily_frequency"])
-	print("    Duration: ", anon[typical_visit_durations"])
+    assert rev["statistical_baselines"] == tapb["statistical_baselines"], "Hourly mismatch between regimes 1 and 3"
+    for raw_name in identity_list: # note that identity_list contains Person A, Person B, Person C
+        pseudo = pseudonymized_identifiers[raw_name] # pseudonym mapping to match raw name with its correct pseudonym
+        assert rev["individual_daily_frequency"][raw_name] == tapb["individual_daily_frequency"][pseudo], f"Frequency mismatch for {raw_name}"
+        assert rev["typical_visit_durations"][raw_name] == tapb["typical_visit_durations"][pseudo], f"User visit duration mismatch for {raw_name}"
+
+    print("\n [VERIFIED] Regime 1 (revealed) and Regime 3 (pseudonymized) baselines match identically.")
+    print("Regime 2 (anonymzied) collapsed into one bucket:")
+    print("    Frequency:", anon["individual_daily_frequency"])
+    print("    Duration: ", anon["typical_visit_durations"])
 
 

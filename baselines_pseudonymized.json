@@ -1,0 +1,286 @@
+{
+    "dataset_size": {
+        "total_weekdays_analyzed": 34,
+        "total_weekends_analyzed": 13
+    },
+    "statistical_baselines": {
+        "Weekday": {
+            "12:00 AM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "1:00 AM": {
+                "mean_traffic": 0.06,
+                "standard_deviation": 0.24,
+                "anomaly_threshold_2SD": 0.53
+            },
+            "2:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "3:00 AM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "4:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "5:00 AM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "6:00 AM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "7:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "8:00 AM": {
+                "mean_traffic": 0.94,
+                "standard_deviation": 0.24,
+                "anomaly_threshold_2SD": 1.41
+            },
+            "9:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "10:00 AM": {
+                "mean_traffic": 0.21,
+                "standard_deviation": 0.4,
+                "anomaly_threshold_2SD": 1.01
+            },
+            "11:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "12:00 PM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "1:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "2:00 PM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "3:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "4:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "5:00 PM": {
+                "mean_traffic": 0.97,
+                "standard_deviation": 0.3,
+                "anomaly_threshold_2SD": 1.56
+            },
+            "6:00 PM": {
+                "mean_traffic": 0.06,
+                "standard_deviation": 0.24,
+                "anomaly_threshold_2SD": 0.53
+            },
+            "7:00 PM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "8:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "9:00 PM": {
+                "mean_traffic": 0.03,
+                "standard_deviation": 0.17,
+                "anomaly_threshold_2SD": 0.37
+            },
+            "10:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "11:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            }
+        },
+        "Weekend": {
+            "12:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "1:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "2:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "3:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "4:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "5:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "6:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "7:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "8:00 AM": {
+                "mean_traffic": 1.08,
+                "standard_deviation": 0.27,
+                "anomaly_threshold_2SD": 1.61
+            },
+            "9:00 AM": {
+                "mean_traffic": 0.08,
+                "standard_deviation": 0.27,
+                "anomaly_threshold_2SD": 0.61
+            },
+            "10:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "11:00 AM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "12:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "1:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "2:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "3:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "4:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "5:00 PM": {
+                "mean_traffic": 1.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 1.0
+            },
+            "6:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "7:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "8:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "9:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "10:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            },
+            "11:00 PM": {
+                "mean_traffic": 0.0,
+                "standard_deviation": 0.0,
+                "anomaly_threshold_2SD": 0.0
+            }
+        }
+    },
+    "individual_daily_frequency": {
+        "b6618df96984ee55f390bb41c31d728c1571e441563a804afa7837086c5c9d04": {
+            "mean_daily_appearances": 1.8,
+            "std_dev": 0.6,
+            "anomaly_threshold_2SD": 3
+        },
+        "838380586876d6f6c9111a2b67bbe5c100c6b5bf063111b029cce2d432b29cbf": {
+            "mean_daily_appearances": 0.3,
+            "std_dev": 0.46,
+            "anomaly_threshold_2SD": 2
+        },
+        "2f98007a9c16727b5d3168a8ae065c4745fbc02ff479010fee0d2a28e280c3ab": {
+            "mean_daily_appearances": 0.14,
+            "std_dev": 0.35,
+            "anomaly_threshold_2SD": 1
+        }
+    },
+    "typical_visit_durations": {
+        "b6618df96984ee55f390bb41c31d728c1571e441563a804afa7837086c5c9d04": {
+            "mean_duration_seconds": 185.93,
+            "std_dev": 33.7,
+            "anomaly_max_duration": 253.32
+        },
+        "838380586876d6f6c9111a2b67bbe5c100c6b5bf063111b029cce2d432b29cbf": {
+            "mean_duration_seconds": 84.39,
+            "std_dev": 19.23,
+            "anomaly_max_duration": 122.85
+        },
+        "2f98007a9c16727b5d3168a8ae065c4745fbc02ff479010fee0d2a28e280c3ab": {
+            "mean_duration_seconds": 3074.21,
+            "std_dev": 183.55,
+            "anomaly_max_duration": 3441.31
+        }
+    }
+}
