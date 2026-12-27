@@ -26,6 +26,7 @@ import sqlite3
 import math
 import statistics
 import requests
+from pathlib import Path
 
 
 # Imported modules for EMAIl capalibity
@@ -1325,82 +1326,79 @@ def register_user():
         if not files or files[0].filename == '':
             return jsonify(
                 {"status": "error", "message": "No selected file"}), 400
+		
+		newEncodings = []
+		newNames = []
+			
+        for file in files:
+            if not file or file.filename == '':
+				continue 
 
-        user_folder = os.path.join(DATASET_DIR, name)
-        if not os.path.exists(user_folder):
-            os.makedirs(user_folder)
-
-        for i, file in enumerate(files):
-            if file:
+			if not raw_bytes: 
+				continue 
+			
+			if file:
                 filename = file.filename
                 ext = os.path.splitext(filename)[1].lower()
 
-                if ext == '.jpeg':
-                    final_filename = f"{name}_{int(time.time()*1000)}_{i}.jpeg"
-                    final_path = os.path.join(user_folder, final_filename)
-                    file.save(final_path)
-                elif ext == '.jpg':
-                    final_filename = f"{name}_{int(time.time()*1000)}_{i}.jpg"
-                    final_path = os.path.join(user_folder, final_filename)
-                    file.save(final_path)
-                else:
-                    final_filename = f"{name}_{int(time.time()*1000)}_{i}.jpg"
-                    final_path = os.path.join(user_folder, final_filename)
-                    try:
-                        file_bytes = np.frombuffer(file.read(), np.uint8)
-                        img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-                        if img is not None:
-                            cv2.imwrite(final_path, img, [
-                                        int(cv2.IMWRITE_JPEG_QUALITY), 95])
-                    except Exception as conv_e:
-                        print(f"Failed to convert {filename}: {conv_e}")
-                        continue
-
-        print("[INFO] Starting full re-training...")
-        knownEncodings = []
-        knownNames = []
-        total_faces_processed = 0
-
-        for root, dirs, files in os.walk(DATASET_DIR):
-            for file in files:
-                if file.lower().endswith(('.jpg', '.jpeg', '.png')):
-                    imagePath = os.path.join(root, file)
-                    person_name = os.path.basename(root)
-                    image = cv2.imread(imagePath)
-                    if image is None: continue
-                    rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-                    boxes = face_recognition.face_locations(rgb, model="hog")
-                    encodings = face_recognition.face_encodings(rgb, boxes)
-                    for encoding in encodings:
-                        knownEncodings.append(encoding)
-                        knownNames.append(person_name)
-                        total_faces_processed += 1
-
-        if total_faces_processed == 0:
-            return jsonify(
-                {"status": "error", "message": "No faces found in dataset! Training aborted."}), 400
-
-        print("[INFO] Serializing and encrypting encodings...")
-        data = {"encodings": knownEncodings, "names": knownNames}
-
-        pickled_data = pickle.dumps(data)
+				# Directly decoding and reading files without worrying about saving them to disk
+				file_bytes = np.frombuffer(file.read(), np.uint8)
+                img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
+				
+				if img is None: continue
+					
+                rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB) # NumPy RGB pixel array
+				# face recognition library to turn NumPy array to find bounding box of face in photo, then 128-float vector encoding of face
+                boxes = face_recognition.face_locations(rgb, model="hog")
+                encodings = face_recognition.face_encodings(rgb, boxes)
+                for encoding in encodings: # each encoding appended to encodings.pickle with its name
+                    newEncodings.append(encoding)
+                    newNames.append(name)
+					
+		if len(newEncodings) == 0: 
+			return jsonify({
+                "status": "error",
+                "message": "No faces detected in uploaded images! Enrollment aborted."
+            }), 400
 
         # extract master encryption key
         key = get_fernet_encryption_key()
+		if not key: 
+			print("[FATAL ERROR] Fernet key is not properly decoded. Shutting down.")
+			sys.exit(1) # do not start the system without properly sealing facial encodings
+			
+		fernet_padlock = Fernet(key)
 
-        if key:
-            # secure data with Fernet
+		if os.path.isfile(ENCODINGS_FILE) and os.path.getsize(ENCODINGS_FILE) > 0:
+			with open(ENCODINGS_FILE, "rb") as f:
+        		raw_file_data = f.read()
             fernet_padlock = Fernet(key)
-            final_data_to_save = fernet_padlock.encrypt(pickled_data)
-            print("[INFO] Biometric data safely encrypted.")
-        else:
+            decrypted_bytes = fernet_padlock.decrypt(raw_file_data)
+            existing_data = pickle.loads(decrypted_bytes) # data contains decrypted encodings
 
-            final_data_to_save = pickled_data
+			# *** Note the existing structure of encodings.pickle is a dictionary: data = {"encodings": knownEncodings, "names": knownNames}
+			knownEncodings = list(existing_data.get("encodings", []))
+			knownNames = list(existing_data.get("names", []))
+		else:
+			knownEncodings = []
+			knownNames = []
 
-        # Save only encrypted data to hard drive
-        with open(ENCODINGS_FILE, "wb") as f:
+		# Append new user's encodings to existing lists, then repickle and encrypt with Fernet
+		knownEncodings.extend(newEncodings) # .extend unpacks iterable one by one 
+		knownNames.extend(newNames)
+
+		merged_data = {"encodings": knownEncodings, "names" : knownNames}
+		finished_data = pickle.dumps(merged_data)
+		final_data_to_save = fernet_padlock.encrypt(finished_data)
+
+		tmp_path = ENCODINGS_FILE + ".tmp"
+
+        # Save only encrypted (combined) data to hard drive
+        with open(tpm_path, "wb") as f:
             # final data to save is in encodings.pickle encoded with Fernet
             f.write(final_data_to_save)
+
+		os.replace(tmp_path, ENCODINGS_FILE)
 
         if name not in config.AUTHORIZED_NAMES:
             config.AUTHORIZED_NAMES.append(name)
@@ -1408,24 +1406,18 @@ def register_user():
                 with open('config.py', 'r') as f:
                     content = f.read()
                 new_list_code = f"AUTHORIZED_NAMES = {json.dumps(config.AUTHORIZED_NAMES, indent=4)}"
-                content = re.sub(
-    r'AUTHORIZED_NAMES\s*=\s*\[.*?\]',
-    new_list_code,
-    content,
-     flags=re.DOTALL)
+                content = re.sub(r'AUTHORIZED_NAMES\s*=\s*\[.*?\]', new_list_code, content, flags=re.DOTALL)
                 with open('config.py', 'w') as f:
                     f.write(content)
             except Exception as config_error:
                 return jsonify(
                     {"status": "error", "message": f"Failed to save config: {config_error}"}), 500
 
-        log_user_action(
-    "Registered Identity",
-     f"Added {name} to authorized list and retrained model.")
+        log_user_action("Registered Identity", f"Added {name} to authorized list and retrained model.")
 
         return jsonify({
             "status": "success",
-            "message": f"Registered {name}. Re-trained model with {total_faces_processed} total faces."
+            "message": f"Registered {name}. Re-trained model with {len(newEncodings)} total faces."
         })
 
     except Exception as e:
