@@ -104,7 +104,7 @@ def get_flask_csrf_key():
     return None
 
 
-def extract_identifiers():
+def extract_identifiers(): # completed at boot
     """Unseal the personal identifiers from the TPM2.0 hardware"""
     identity_list = []
 
@@ -177,6 +177,48 @@ def establish_pseudonyms(name_list):
 
 	return mappings
 
+# parameter is a list containing identifiers; this uses tmp files when a new user enrolls to prevent the old file from being wiped
+# note that this function is ONLY used for ADDING USERS to the system
+def seal_identifiers(name_list): -> bool
+	identifiers_for_sealing = "\n".join(name_list) + "\n"
+	pub_tmp = "identifiers.pub.tmp"
+    priv_tmp = "identifiers.priv.tmp"
+    ctx_tmp = "identifiers.ctx.tmp"
+
+	try: 
+		# seal uploaded list directly from RAM with stdin
+		create_resfiles = subprocess.run(
+			["tpm2_create", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-i-"],
+			input = identifiers_for_sealing, capture_output = True, text = True
+		)
+		if create_resfiles.returncode != 0:
+			print(f"[ERROR] Failed to seal identifiers: {create_resfiles.stderr}")
+			return False
+
+		# Verify new sealed blob can load cleanly into TPM
+		loaded_seals = subprocess.run(
+			["tpm2_load", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-c", ctx_tmp],
+			capture_output = True, text = True
+		)
+		if loaded_seals.returncode != 0:
+			print(f"[ERROR] Failed to load newly sealed identifiers: {loaded_seals.stderr}")
+			return False
+
+		# replace the current TPM sealed files with the new ones that has the added user
+		os.replace(pub_tmp, "identifiers.pub")
+		os.replace(priv_tmp, "identifiers.priv")
+		os.replace(ctx_tmp, "identifiers.ctx")
+		return True
+
+	finally: 
+		# clean up leftover temp files if step 1 or 2 fails, this will always run
+		for tmp_file in (pub_tmp, priv_tmp, ctx_tmp):
+			if os.path.exists(tmp_file):
+				try: 
+					os.remove(tmp_file)
+				except OSError: # this means it's already removed
+					pass
+	
 
 # Load environment variables (containing secrets/passwords)
 load_dotenv("secretcredentials.env")
@@ -1313,7 +1355,8 @@ def remove_user():
 @admin_required
 def register_user():
     try:
-        name = request.form.get('name')
+        name = (request.form.get('name') or '').strip() # rejects spaxes to prevent issues when pseudonymizing
+		# name is a string 
         if not name:
             return jsonify(
                 {"status": "error", "message": "Name is required"}), 400
@@ -1333,7 +1376,8 @@ def register_user():
         for file in files:
             if not file or file.filename == '':
 				continue 
-
+				
+			raw_bytes = file.read()
 			if not raw_bytes: 
 				continue 
 			
@@ -1372,7 +1416,6 @@ def register_user():
 		if os.path.isfile(ENCODINGS_FILE) and os.path.getsize(ENCODINGS_FILE) > 0:
 			with open(ENCODINGS_FILE, "rb") as f:
         		raw_file_data = f.read()
-            fernet_padlock = Fernet(key)
             decrypted_bytes = fernet_padlock.decrypt(raw_file_data)
             existing_data = pickle.loads(decrypted_bytes) # data contains decrypted encodings
 
@@ -1384,40 +1427,59 @@ def register_user():
 			knownNames = []
 
 		# Append new user's encodings to existing lists, then repickle and encrypt with Fernet
-		knownEncodings.extend(newEncodings) # .extend unpacks iterable one by one 
+		knownEncodings.extend(newEncodings) # .extend unpacks iterable (which is our newEncodings list so it grabs each element) one by one 
 		knownNames.extend(newNames)
 
 		merged_data = {"encodings": knownEncodings, "names" : knownNames}
 		finished_data = pickle.dumps(merged_data)
 		final_data_to_save = fernet_padlock.encrypt(finished_data)
 
-		tmp_path = ENCODINGS_FILE + ".tmp"
+		# -- TPM pseudonym generation + resealing identifiers with newly registered user -- 
+		is_new_user = name not in Authorized_names_ram
+		clean_name = name.replace("_", " ")
 
-        # Save only encrypted (combined) data to hard drive
-        with open(tpm_path, "wb") as f:
+		# generate a TPM hmac pseudonym if not already in ram 
+		if name in Names_pseudonyms: 
+			new_pseudo = Names_pseudonyms[name] # avoid rehashing existing users
+		else:  #1-element list will generate a pseudonym dictionary with 1 key/value for the new user
+			pseudo_map = establish_pseudonyms([name])
+			if not pseudo_map or name not in pseudo_map:
+				log_system_event("ERROR", "Enrollment Failed", "TPM HMAC pseudonym generation failed.")
+                return jsonify({"status": "error", "message": "TPM pseudonym generation failed."}), 500
+            new_pseudo = pseudo_map[name] # extract new_pseudo which is value from the name key
+
+		# If this is a new user, we run our seal_identifiers function to re-seal full list into static pub/priv files
+		if is_new_user:
+			updated_names_list = Authorized_names_ram + [name] # add new name to the list of authorized users
+			if not seal_identifiers(updated_names_list): # add and save new pub/priv files while loading into TPM here
+				log_system_event("ERROR", "Enrollment Failed", "TPM failed to re-seal authorized identifiers.")
+                return jsonify({"status": "error", "message": "Failed to update TPM sealed identities."}), 500
+		
+		# Save only encrypted (combined) data to hard drive, temporary file to prevent overwrite corruption
+		# update encodings.pickle only after the TPM operations are properly completed
+		tmp_path = ENCODINGS_FILE + ".tmp"
+        with open(tmp_path, "wb") as f:
             # final data to save is in encodings.pickle encoded with Fernet
             f.write(final_data_to_save)
-
 		os.replace(tmp_path, ENCODINGS_FILE)
 
-        if name not in config.AUTHORIZED_NAMES:
-            config.AUTHORIZED_NAMES.append(name)
-            try:
-                with open('config.py', 'r') as f:
-                    content = f.read()
-                new_list_code = f"AUTHORIZED_NAMES = {json.dumps(config.AUTHORIZED_NAMES, indent=4)}"
-                content = re.sub(r'AUTHORIZED_NAMES\s*=\s*\[.*?\]', new_list_code, content, flags=re.DOTALL)
-                with open('config.py', 'w') as f:
-                    f.write(content)
-            except Exception as config_error:
-                return jsonify(
-                    {"status": "error", "message": f"Failed to save config: {config_error}"}), 500
+		# update in RAM backend state so we don't have to re-run all TPM functions
+		if is_new_user: # add new user to the list of authorized users
+			Authorized_names_ram.append(name)
+			
+		# update the pseudonym mapping dictionary with new entries
+		Names_pseudonyms[name] = new_pseudo
+		Names_pseudonyms[clean_name] = new_pseudo
 
-        log_user_action("Registered Identity", f"Added {name} to authorized list and retrained model.")
+		# log only the pseudonym to audit_log (never the plaintext name)
+        log_user_action(
+            "Registered Identity",
+            f"Enrolled pseudonym {new_pseudo} ({len(newEncodings)} new encodings appended)."
+        )
 
         return jsonify({
             "status": "success",
-            "message": f"Registered {name}. Re-trained model with {len(newEncodings)} total faces."
+            "message": f"Registered {new_pseudo}. Re-trained model with {len{newEncodings}} new faces, {len(knownEncodings)} total faces."
         })
 
     except Exception as e:
