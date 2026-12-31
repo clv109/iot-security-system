@@ -32,12 +32,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 load_dotenv("secretcredentials.env")
 
 # import settings
-import config 
-
-# Configure email
-SENDER_EMAIL = os.getenv("EMAIL_ADDRESS")
-SENDER_PASSWORD = os.getenv("EMAIL_PASSWORD")
-RECEIVER_EMAIL = os.getenv("EMAIL_ADDRESS")
+import config
 
 ALERT_COOLDOWN = 10.0
 UNAUTH_THRESHOLD = 2.0 
@@ -64,6 +59,41 @@ active_visits = {}
 VISIT_BUFFER = 5.0 
 
 # --TPM Functions--
+def get_emailpassword():
+    """Unseals the Gmail app password from the TPM2.0 hardware"""
+    # Load key into volatile RAM on TPM
+    loadingAppPassword = subprocess.run(
+	["tpm2_load", "-C", "0x81010001", "-u", "emailpassword.pub",
+	    "-r", "emailpassword.priv", "-c", "emailpassword.ctx"],
+	capture_output=True, text=True  # Load email password priv/pub file into TPM
+)
+    # Check if the load command failed
+    if loadingAppPassword.returncode != 0:
+        print(f"[ERROR] Failed to load Gmail app password: {loadingAppPassword.stderr}")
+        return None
+
+    # Unseal the key
+    app_password = subprocess.run(
+	["tpm2_unseal", "-c", "emailpassword.ctx"],  # Unseal email app password
+	capture_output=True, text=True
+)
+    # Verify success and extract the text
+    if app_password.returncode == 0:
+        # Extract the string and strip hidden whitespace
+        app_password_string = app_password.stdout.strip()
+        return app_password_string
+
+    print("[WARNING] Email app password not found in vault! Emails will not be properly sent.")
+    return None
+	
+email_password = get_emailpassword()
+if not email_password:
+    print("[WARNING] Email password found in vault! Alert emails will not send.")
+
+# Configure email
+SENDER_EMAIL = os.getenv("EMAIL_ADDRESS")
+SENDER_PASSWORD = email_password
+RECEIVER_EMAIL = os.getenv("EMAIL_ADDRESS")
 
 def extract_identifiers(): 
     """Unseal the personal identifiers from the TPM2.0 hardware"""
