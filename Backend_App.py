@@ -211,45 +211,46 @@ def establish_pseudonyms(name_list):
 # parameter is a list containing identifiers; this uses tmp files when a new user enrolls to prevent the old file from being wiped
 # note that this function is ONLY used for ADDING USERS to the system
 def seal_identifiers(name_list) -> bool:
-	identifiers_for_sealing = "\n".join(name_list) + "\n"
-	pub_tmp = "identifiers.pub.tmp"
+    identifiers_for_sealing = "\n".join(name_list) + "\n"
+    pub_tmp = "identifiers.pub.tmp"
     priv_tmp = "identifiers.priv.tmp"
     ctx_tmp = "identifiers.ctx.tmp"
 
-	try: 
-		# seal uploaded list directly from RAM with stdin
-		create_resfiles = subprocess.run(
-			["tpm2_create", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-i-"],
-			input = identifiers_for_sealing, capture_output = True, text = True
-		)
-		if create_resfiles.returncode != 0:
-			print(f"[ERROR] Failed to seal identifiers: {create_resfiles.stderr}")
-			return False
+    try: 
+        # seal uploaded list directly from RAM with stdin
+        create_resfiles = subprocess.run(
+            ["tpm2_create", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-i-"],
+              input = identifiers_for_sealing, capture_output = True, text = True 
+            )
 
-		# Verify new sealed blob can load cleanly into TPM
-		loaded_seals = subprocess.run(
-			["tpm2_load", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-c", ctx_tmp],
-			capture_output = True, text = True
-		)
-		if loaded_seals.returncode != 0:
-			print(f"[ERROR] Failed to load newly sealed identifiers: {loaded_seals.stderr}")
-			return False
+        if create_resfiles.returncode != 0:
+	    print(f"[ERROR] Failed to seal identifiers: {create_resfiles.stderr}")
+	    return False
 
-		# replace the current TPM sealed files with the new ones that has the added user
-		os.replace(pub_tmp, "identifiers.pub")
-		os.replace(priv_tmp, "identifiers.priv")
-		os.replace(ctx_tmp, "identifiers.ctx")
-		return True
+        # Verify new sealed blob can load cleanly into TPM
+        loaded_seals = subprocess.run(
+            ["tpm2_load", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-c", ctx_tmp],
+            capture_output = True, text = True
+            )
 
-	finally: 
-		# clean up leftover temp files if step 1 or 2 fails, this will always run
-		for tmp_file in (pub_tmp, priv_tmp, ctx_tmp):
-			if os.path.exists(tmp_file):
-				try: 
-					os.remove(tmp_file)
-				except OSError: # this means it's already removed
-					pass
-	
+	if loaded_seals.returncode != 0:
+            print(f"[ERROR] Failed to load newly sealed identifiers: {loaded_seals.stderr}")
+            return False
+        # replace the current TPM sealed files with the new ones that has the added user
+        os.replace(pub_tmp, "identifiers.pub")
+        os.replace(priv_tmp, "identifiers.priv")
+        os.replace(ctx_tmp, "identifiers.ctx")
+        return True
+
+    finally: 
+            # clean up leftover temp files if step 1 or 2 fails, this will always run
+        for tmp_file in (pub_tmp, priv_tmp, ctx_tmp):
+            if os.path.exists(tmp_file):
+                try: 
+                    os.remove(tmp_file)
+                except OSError: # this means it's already removed
+                    pass
+
 
 # Load environment variables (containing secrets/passwords)
 load_dotenv("secretcredentials.env")
