@@ -1401,18 +1401,18 @@ def register_user():
         if not files or files[0].filename == '':
             return jsonify(
                 {"status": "error", "message": "No selected file"}), 400
-		
-		newEncodings = []
-		newNames = []
-			
+
+        newEncodings = []
+        newNames = []
+
         for file in files:
             if not file or file.filename == '':
-                continue 
-				
-	    raw_bytes = file.read()
+                continue
+
+            raw_bytes = file.read()
             if not raw_bytes: 
                 continue 
-			
+
             if file:
                 filename = file.filename
                 ext = os.path.splitext(filename)[1].lower()
@@ -1511,7 +1511,7 @@ def register_user():
 
         return jsonify({
             "status": "success",
-            "message": f"Registered {new_pseudo}. Re-trained model with {len{newEncodings}} new faces, {len(knownEncodings)} total faces."
+            "message": f"Registered {new_pseudo}. Re-trained model with {len(newEncodings)} new faces, {len(knownEncodings)} total faces."
         })
 
     except Exception as e:
