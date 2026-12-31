@@ -179,7 +179,7 @@ def establish_pseudonyms(name_list):
 
 # parameter is a list containing identifiers; this uses tmp files when a new user enrolls to prevent the old file from being wiped
 # note that this function is ONLY used for ADDING USERS to the system
-def seal_identifiers(name_list): -> bool
+def seal_identifiers(name_list) -> bool:
 	identifiers_for_sealing = "\n".join(name_list) + "\n"
 	pub_tmp = "identifiers.pub.tmp"
     priv_tmp = "identifiers.priv.tmp"
@@ -1375,103 +1375,103 @@ def register_user():
 			
         for file in files:
             if not file or file.filename == '':
-				continue 
+                continue 
 				
-			raw_bytes = file.read()
-			if not raw_bytes: 
-				continue 
+	    raw_bytes = file.read()
+            if not raw_bytes: 
+                continue 
 			
-			if file:
+            if file:
                 filename = file.filename
                 ext = os.path.splitext(filename)[1].lower()
 
-				# Directly decoding and reading files without worrying about saving them to disk
-				file_bytes = np.frombuffer(file.read(), np.uint8)
+		# Directly decoding and reading files without worrying about saving them to disk
+                file_bytes = np.frombuffer(file.read(), np.uint8)
                 img = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-				
-				if img is None: continue
-					
+
+                if img is None: continue
+
                 rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB) # NumPy RGB pixel array
-				# face recognition library to turn NumPy array to find bounding box of face in photo, then 128-float vector encoding of face
+		# face recognition library to turn NumPy array to find bounding box of face in photo, then 128-float vector encoding of face
                 boxes = face_recognition.face_locations(rgb, model="hog")
                 encodings = face_recognition.face_encodings(rgb, boxes)
                 for encoding in encodings: # each encoding appended to encodings.pickle with its name
                     newEncodings.append(encoding)
                     newNames.append(name)
-					
-		if len(newEncodings) == 0: 
-			return jsonify({
+
+        if len(newEncodings) == 0:
+            return jsonify({
                 "status": "error",
                 "message": "No faces detected in uploaded images! Enrollment aborted."
             }), 400
 
         # extract master encryption key
         key = get_fernet_encryption_key()
-		if not key: 
-			print("[FATAL ERROR] Fernet key is not properly decoded. Shutting down.")
-			sys.exit(1) # do not start the system without properly sealing facial encodings
-			
-		fernet_padlock = Fernet(key)
+        if not key: 
+            print("[FATAL ERROR] Fernet key is not properly decoded. Shutting down.")
+            sys.exit(1) # do not start the system without properly sealing facial encodings
 
-		if os.path.isfile(ENCODINGS_FILE) and os.path.getsize(ENCODINGS_FILE) > 0:
-			with open(ENCODINGS_FILE, "rb") as f:
-        		raw_file_data = f.read()
+        fernet_padlock = Fernet(key)
+
+        if os.path.isfile(ENCODINGS_FILE) and os.path.getsize(ENCODINGS_FILE) > 0:
+            with open(ENCODINGS_FILE, "rb") as f:
+                raw_file_data = f.read()
             decrypted_bytes = fernet_padlock.decrypt(raw_file_data)
             existing_data = pickle.loads(decrypted_bytes) # data contains decrypted encodings
 
-			# *** Note the existing structure of encodings.pickle is a dictionary: data = {"encodings": knownEncodings, "names": knownNames}
-			knownEncodings = list(existing_data.get("encodings", []))
-			knownNames = list(existing_data.get("names", []))
-		else:
-			knownEncodings = []
-			knownNames = []
+	# *** Note the existing structure of encodings.pickle is a dictionary: data = {"encodings": knownEncodings, "names": knownNames}
+            knownEncodings = list(existing_data.get("encodings", []))
+            knownNames = list(existing_data.get("names", []))
+        else:
+            knownEncodings = []
+            knownNames = []
 
-		# Append new user's encodings to existing lists, then repickle and encrypt with Fernet
-		knownEncodings.extend(newEncodings) # .extend unpacks iterable (which is our newEncodings list so it grabs each element) one by one 
-		knownNames.extend(newNames)
+	# Append new user's encodings to existing lists, then repickle and encrypt with Fernet
+        knownEncodings.extend(newEncodings) # .extend unpacks iterable (which is our newEncodings list so it grabs each element) one by one 
+        knownNames.extend(newNames)
 
-		merged_data = {"encodings": knownEncodings, "names" : knownNames}
-		finished_data = pickle.dumps(merged_data)
-		final_data_to_save = fernet_padlock.encrypt(finished_data)
+        merged_data = {"encodings": knownEncodings, "names" : knownNames}
+        finished_data = pickle.dumps(merged_data)
+        final_data_to_save = fernet_padlock.encrypt(finished_data)
 
-		# -- TPM pseudonym generation + resealing identifiers with newly registered user -- 
-		is_new_user = name not in Authorized_names_ram
-		clean_name = name.replace("_", " ")
+	# -- TPM pseudonym generation + resealing identifiers with newly registered user -- 
+        is_new_user = name not in Authorized_names_ram
+        clean_name = name.replace("_", " ")
 
-		# generate a TPM hmac pseudonym if not already in ram 
-		if name in Names_pseudonyms: 
-			new_pseudo = Names_pseudonyms[name] # avoid rehashing existing users
-		else:  #1-element list will generate a pseudonym dictionary with 1 key/value for the new user
-			pseudo_map = establish_pseudonyms([name])
-			if not pseudo_map or name not in pseudo_map:
-				log_system_event("ERROR", "Enrollment Failed", "TPM HMAC pseudonym generation failed.")
+	# generate a TPM hmac pseudonym if not already in ram 
+        if name in Names_pseudonyms: 
+            new_pseudo = Names_pseudonyms[name] # avoid rehashing existing users
+        else:  #1-element list will generate a pseudonym dictionary with 1 key/value for the new user
+            pseudo_map = establish_pseudonyms([name])
+            if not pseudo_map or name not in pseudo_map:
+                log_system_event("ERROR", "Enrollment Failed", "TPM HMAC pseudonym generation failed.")
                 return jsonify({"status": "error", "message": "TPM pseudonym generation failed."}), 500
             new_pseudo = pseudo_map[name] # extract new_pseudo which is value from the name key
 
-		# If this is a new user, we run our seal_identifiers function to re-seal full list into static pub/priv files
-		if is_new_user:
-			updated_names_list = Authorized_names_ram + [name] # add new name to the list of authorized users
-			if not seal_identifiers(updated_names_list): # add and save new pub/priv files while loading into TPM here
-				log_system_event("ERROR", "Enrollment Failed", "TPM failed to re-seal authorized identifiers.")
+	# If this is a new user, we run our seal_identifiers function to re-seal full list into static pub/priv files
+        if is_new_user:
+            updated_names_list = Authorized_names_ram + [name] # add new name to the list of authorized users
+            if not seal_identifiers(updated_names_list): # add and save new pub/priv files while loading into TPM here
+                log_system_event("ERROR", "Enrollment Failed", "TPM failed to re-seal authorized identifiers.")
                 return jsonify({"status": "error", "message": "Failed to update TPM sealed identities."}), 500
-		
-		# Save only encrypted (combined) data to hard drive, temporary file to prevent overwrite corruption
-		# update encodings.pickle only after the TPM operations are properly completed
-		tmp_path = ENCODINGS_FILE + ".tmp"
+
+	# Save only encrypted (combined) data to hard drive, temporary file to prevent overwrite corruption
+	# update encodings.pickle only after the TPM operations are properly completed
+        tmp_path = ENCODINGS_FILE + ".tmp"
         with open(tmp_path, "wb") as f:
             # final data to save is in encodings.pickle encoded with Fernet
             f.write(final_data_to_save)
-		os.replace(tmp_path, ENCODINGS_FILE)
+        os.replace(tmp_path, ENCODINGS_FILE)
 
-		# update in RAM backend state so we don't have to re-run all TPM functions
-		if is_new_user: # add new user to the list of authorized users
-			Authorized_names_ram.append(name)
-			
-		# update the pseudonym mapping dictionary with new entries
-		Names_pseudonyms[name] = new_pseudo
-		Names_pseudonyms[clean_name] = new_pseudo
+	# update in RAM backend state so we don't have to re-run all TPM functions
+        if is_new_user: # add new user to the list of authorized users
+            Authorized_names_ram.append(name)
 
-		# log only the pseudonym to audit_log (never the plaintext name)
+	# update the pseudonym mapping dictionary with new entries
+        Names_pseudonyms[name] = new_pseudo
+        Names_pseudonyms[clean_name] = new_pseudo
+
+	# log only the pseudonym to audit_log (never the plaintext name)
         log_user_action(
             "Registered Identity",
             f"Enrolled pseudonym {new_pseudo} ({len(newEncodings)} new encodings appended)."
