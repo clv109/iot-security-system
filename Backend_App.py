@@ -216,24 +216,24 @@ def seal_identifiers(name_list) -> bool:
     priv_tmp = "identifiers.priv.tmp"
     ctx_tmp = "identifiers.ctx.tmp"
 
-    try: 
+    try:
         # seal uploaded list directly from RAM with stdin
         create_resfiles = subprocess.run(
             ["tpm2_create", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-i-"],
-              input = identifiers_for_sealing, capture_output = True, text = True 
-            )
+            input = identifiers_for_sealing, capture_output = True, text = True
+        )
 
         if create_resfiles.returncode != 0:
-	    print(f"[ERROR] Failed to seal identifiers: {create_resfiles.stderr}")
-	    return False
+            print(f"[ERROR] Failed to seal identifiers: {create_resfiles.stderr}")
+            return False
 
         # Verify new sealed blob can load cleanly into TPM
         loaded_seals = subprocess.run(
             ["tpm2_load", "-C", "0x81010001", "-u", pub_tmp, "-r", priv_tmp, "-c", ctx_tmp],
             capture_output = True, text = True
-            )
+        )
 
-	if loaded_seals.returncode != 0:
+        if loaded_seals.returncode != 0:
             print(f"[ERROR] Failed to load newly sealed identifiers: {loaded_seals.stderr}")
             return False
         # replace the current TPM sealed files with the new ones that has the added user
@@ -242,11 +242,11 @@ def seal_identifiers(name_list) -> bool:
         os.replace(ctx_tmp, "identifiers.ctx")
         return True
 
-    finally: 
-            # clean up leftover temp files if step 1 or 2 fails, this will always run
+    finally:
+        # clean up leftover temp files if step 1 or 2 fails, this will always run
         for tmp_file in (pub_tmp, priv_tmp, ctx_tmp):
             if os.path.exists(tmp_file):
-                try: 
+                try:
                     os.remove(tmp_file)
                 except OSError: # this means it's already removed
                     pass
